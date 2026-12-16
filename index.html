@@ -73,47 +73,74 @@
         legend.addTo(map);
 
         // --- Google Sheets Daten laden ---
-        const googleSheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgubvpjQe4h8QkLTlO3KojadPfkRtW7LbmIVEOwPso4Pvp6dF_fCSF0XRHnTQso9FcC_0xHtWg-Vx3/pub?output=csv';
 
-        fetch(googleSheetUrl)
-            .then(res => res.text())
-            .then(csvText => {
-                Papa.parse(csvText, {
-                    header: true,
-                    skipEmptyLines: true,
-                    complete: function(results) {
-                        results.data.forEach(function(row) {
-                            let lat = parseFloat(row.Breitengrad);
-                            let lon = parseFloat(row.Laengengrad);
-                            
-                            if (!isNaN(lat) && !isNaN(lon)) {
-                                let typeRaw = (row.typ || "default").trim();
-                                let type = typeRaw.toLowerCase().replace(/\s+/g, '');
-                                let iconPath = 'markers/' + type + '.svg';
+const googleSheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgubvpjQe4h8QkLTlO3KojadPfkRtW7LbmIVEOwPso4Pvp6dF_fCSF0XRHnTQso9FcC_0xHtWg-Vx3/pub?output=csv';
 
-                                const customIcon = L.icon({
-                                    iconUrl: iconPath,
-                                    iconSize: [32, 32],
-                                    iconAnchor: [16, 32],
-                                    popupAnchor: [0, -32]
-                                });
+fetch(googleSheetUrl)
+.then(response => {
+    if (!response.ok) {
+        throw new Error("Google Sheet konnte nicht geladen werden");
+    }
+    return response.text();
+})
+.then(csvText => {
 
-                                let popupInhalt = `
-                                    <span class="popup-title">${row.Name}</span>
-                                    <span class="popup-date">${row.Datum || ''}</span><br>
-                                    <small>Kategorie: ${typeRaw}</small>
-                                    ${row['Info für dich'] ? `<span class="popup-info">${row['Info für dich']}</span>` : ''}
-                                    ${row.Link ? `<br><a href="${row.Link}" target="_blank">Mehr Infos</a>` : ''}
-                                `;
+    Papa.parse(csvText, {
+        header: true,
+        skipEmptyLines: true,
 
-                                L.marker([lat, lon], {icon: customIcon})
-                                    .addTo(map)
-                                    .bindPopup(popupInhalt);
-                            }
-                        });
+        complete: function(results) {
+
+            console.log("Geladene Camps:", results.data);
+
+            results.data.forEach(function(row) {
+
+                let lat = parseFloat(row.Breitengrad);
+                let lon = parseFloat(row.Laengengrad);
+
+                if (!isNaN(lat) && !isNaN(lon)) {
+
+                    let name = row.Name || "";
+                    let datum = row.Datum || "";
+
+                    // Camp-Kategorie automatisch erkennen
+                    let iconFile = "snow.svg";
+
+                    if (name.toLowerCase().includes("woman power") ||
+                        name.toLowerCase().includes("women power")) {
+                        iconFile = "womenpower.svg";
                     }
-                });
+
+                    if (name.toLowerCase().includes("family")) {
+                        iconFile = "family.svg";
+                    }
+
+                    let customIcon = L.icon({
+                        iconUrl: "markers/" + iconFile,
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 32],
+                        popupAnchor: [0, -32]
+                    });
+
+                    let popupInhalt = `
+                        <span class="popup-title">${name}</span>
+                        <span class="popup-date">${datum}</span>
+                    `;
+
+                    L.marker([lat, lon], {
+                        icon: customIcon
+                    })
+                    .addTo(map)
+                    .bindPopup(popupInhalt);
+
+                }
             });
+        }
+    });
+})
+.catch(error => {
+    console.error("Fehler beim Laden der Camps:", error);
+});
     </script>
 </body>
 </html>

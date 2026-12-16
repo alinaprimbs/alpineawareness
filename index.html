@@ -83,8 +83,8 @@
                     skipEmptyLines: true,
                     complete: function(results) {
                         results.data.forEach(function(row) {
-                            let lat = parseFloat(row.lat);
-                            let lon = parseFloat(row.lon);
+                            let lat = parseFloat(row.Breitengrad);
+                            let lon = parseFloat(row.Laengengrad);
                             
                             if (!isNaN(lat) && !isNaN(lon)) {
                                 let typeRaw = (row.typ || "default").trim();
@@ -99,8 +99,8 @@
                                 });
 
                                 let popupInhalt = `
-                                    <span class="popup-title">${row.name}</span>
-                                    <span class="popup-date">${row.datum || ''}</span><br>
+                                    <span class="popup-title">${row.Name}</span>
+                                    <span class="popup-date">${row.Datum || ''}</span><br>
                                     <small>Kategorie: ${typeRaw}</small>
                                     ${row['Info für dich'] ? `<span class="popup-info">${row['Info für dich']}</span>` : ''}
                                     ${row.Link ? `<br><a href="${row.Link}" target="_blank">Mehr Infos</a>` : ''}

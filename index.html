@@ -1,145 +1,619 @@
 <!doctype html>
 <html lang="de">
 <head>
-    <meta charset="utf-8">
-    <title>ALPINE AWARENESS MAP</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+<meta charset="utf-8">
+<title>ALPINE AWARENESS MAP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <script src="data/OEBB_NETWORK_EDGES_2.js"></script>
-    <script src="data/strecken_polyline_3.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 
-    <style>
-        html, body, #map { width: 100%; height: 100%; padding: 0; margin: 0; background: #f0f0f0; }
-        
-        /* Design der Legende */
-        .legend {
-            background: white;
-            padding: 10px;
-            line-height: 1.5;
-            border-radius: 5px;
-            box-shadow: 0 0 15px rgba(0,0,0,0.2);
-            font-family: sans-serif;
-            font-size: 13px;
-            color: #333;
-        }
-        .legend h4 { margin: 0 0 8px; font-size: 14px; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
-        .legend-item { display: flex; align-items: center; margin-bottom: 5px; }
-        .legend-icon { width: 20px; height: 20px; margin-right: 8px; }
+<script src="data/OEBB_NETWORK_EDGES_2.js"></script>
+<script src="data/strecken_polyline_3.js"></script>
 
-        /* Popup Styling */
-        .popup-title { font-size: 14px; font-weight: bold; color: #333; margin-bottom: 5px; display: block; }
-        .popup-date { color: #333; font-weight: bold; font-size: 12px; }
-        .popup-info { font-style: italic; color: #555; margin-top: 5px; display: block; border-top: 1px solid #ddd; padding-top: 5px; }
-    </style>
+<style>
+html, body, #map {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    background: #f0f0f0;
+}
+
+.legend {
+    background: white;
+    padding: 12px;
+    line-height: 1.5;
+    border-radius: 6px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.2);
+    font-family: sans-serif;
+    font-size: 13px;
+    color: #333;
+}
+
+.legend h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 5px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.legend-icon {
+    width: 24px;
+    height: 24px;
+    margin-right: 8px;
+}
+
+.popup-title {
+    font-size: 15px;
+    font-weight: bold;
+    color: #333;
+    display: block;
+    margin-bottom: 5px;
+}
+
+.popup-date {
+    font-size: 13px;
+    color: #444;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.popup-info {
+    font-size: 13px;
+    color: #555;
+    display: block;
+    margin-top: 6px;
+}
+
+.popup-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #0077aa;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.popup-camp {
+    padding: 5px 0 10px;
+    border-bottom: 1px solid #ddd;
+}
+
+.popup-camp:last-child {
+    border-bottom: none;
+}
+
+#status {
+    position: absolute;
+    bottom: 25px;
+    left: 10px;
+    z-index: 1000;
+    background: white;
+    padding: 8px 12px;
+    border-radius: 5px;
+    font: 12px sans-serif;
+    box-shadow: 0 0 8px rgba(0,0,0,0.15);
+    max-width: 280px;
+}
+</style>
 </head>
+
 <body>
-    <div id="map"></div>
 
-    <script>
-        var map = L.map('map').setView([47.26, 11.39], 7);
+<div id="map"></div>
+<div id="status">Camps werden geladen ...</div>
 
-        // Graue Karte
-        L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        {
+<script>
+
+// =====================================
+// 1. KARTE
+// =====================================
+
+const map = L.map('map').setView([47.26, 11.39], 7);
+
+L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    {
         attribution: 'Tiles © Esri',
         maxZoom: 16
-        }
-        ).addTo(map);
-
-        // Gelbe Bahnlinien
-        const lineStyle = { color: '#f0ff2d', weight: 2, opacity: 0.8 };
-        if (typeof json_OEBB_NETWORK_EDGES_2 !== 'undefined') L.geoJson(json_OEBB_NETWORK_EDGES_2, {style: lineStyle}).addTo(map);
-        if (typeof json_strecken_polyline_3 !== 'undefined') L.geoJson(json_strecken_polyline_3, {style: lineStyle}).addTo(map);
-
-        // --- NEU: Legende hinzufügen ---
-        var legend = L.control({position: 'topright'});
-
-        legend.onAdd = function (map) {
-            var div = L.DomUtil.create('div', 'legend');
-            div.innerHTML = '<h4>Kategorien</h4>' +
-                '<div class="legend-item"><img src="markers/snow.svg" class="legend-icon"> Snow Camp</div>' +
-                '<div class="legend-item"><img src="markers/family.svg" class="legend-icon"> Family Camp</div>' +
-                '<div class="legend-item"><img src="markers/womenpower.svg" class="legend-icon"> Women Power</div>' +
-                '<div class="legend-item"><img src="markers/bike.svg" class="legend-icon"> Bike Camp</div>' +
-                '<div class="legend-item"><img src="markers/climb.svg" class="legend-icon"> Climb Camp</div>' +
-                '<div class="legend-item" style="margin-top:8px;"><span style="display:inline-block; width:20px; height:3px; background:#f0ff2d; margin-right:8px;"></span> Bahnnetz</div>';
-            return div;
-        };
-        legend.addTo(map);
-
-        // --- Google Sheets Daten laden ---
-
-const googleSheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSKkc69o8MH_ILtwErSL_qF7vGzYz4eiV6OllCD_jidVKfAtSrKER-73KOoc0OchJXg_2o7S_qkd9Um/pub?output=csv';
-fetch(googleSheetUrl)
-.then(response => {
-    if (!response.ok) {
-        throw new Error("Google Sheet konnte nicht geladen werden");
     }
+).addTo(map);
+
+
+// =====================================
+// 2. BAHNLINIEN
+// =====================================
+
+const lineStyle = {
+    color: '#f0ff2d',
+    weight: 2,
+    opacity: 0.8
+};
+
+if (typeof json_OEBB_NETWORK_EDGES_2 !== 'undefined') {
+    L.geoJson(json_OEBB_NETWORK_EDGES_2, {
+        style: lineStyle
+    }).addTo(map);
+}
+
+if (typeof json_strecken_polyline_3 !== 'undefined') {
+    L.geoJson(json_strecken_polyline_3, {
+        style: lineStyle
+    }).addTo(map);
+}
+
+
+// =====================================
+// 3. LEGENDE
+// =====================================
+
+const legend = L.control({
+    position: 'topright'
+});
+
+legend.onAdd = function() {
+
+    const div = L.DomUtil.create('div', 'legend');
+
+    div.innerHTML = `
+        <h4>Kategorien</h4>
+
+        <div class="legend-item">
+            <img src="markers/snow.svg" class="legend-icon">
+            Snow Camp
+        </div>
+
+        <div class="legend-item">
+            <img src="markers/family.svg" class="legend-icon">
+            Family Camp
+        </div>
+
+        <div class="legend-item">
+            <img src="markers/womenpower.svg" class="legend-icon">
+            Women Power
+        </div>
+
+        <div class="legend-item">
+            <img src="markers/bike.svg" class="legend-icon">
+            Bike Camp
+        </div>
+
+        <div class="legend-item">
+            <img src="markers/climb.svg" class="legend-icon">
+            Climb Camp
+        </div>
+
+        <div class="legend-item">
+            <span style="
+                display:inline-block;
+                width:24px;
+                height:3px;
+                background:#f0ff2d;
+                margin-right:8px;">
+            </span>
+            Bahnnetz
+        </div>
+    `;
+
+    return div;
+};
+
+legend.addTo(map);
+
+
+// =====================================
+// 4. GOOGLE SHEETS
+// =====================================
+
+const googleSheetUrl =
+'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgubvpjQe4h8QkLTlO3KojadPfkRtW7LbmIVEOwPso4Pvp6dF_fCSF0XRHnTQso9FcC_0xHtWg-Vx3/pub?gid=1940473034&single=true&output=csv';
+
+
+// =====================================
+// 5. MARKER-KATEGORIEN
+// =====================================
+
+const iconMapping = {
+    "snow": "snow.svg",
+    "snow camp": "snow.svg",
+    "family": "family.svg",
+    "family camp": "family.svg",
+    "women power": "womenpower.svg",
+    "woman power": "womenpower.svg",
+    "womenpower": "womenpower.svg",
+    "bike": "bike.svg",
+    "bike camp": "bike.svg",
+    "climb": "climb.svg",
+    "climb camp": "climb.svg"
+};
+
+function normalizeType(type) {
+    return String(type || "snow")
+        .trim()
+        .toLowerCase();
+}
+
+function getIcon(type) {
+
+    const normalizedType = normalizeType(type);
+
+    const iconFile =
+        iconMapping[normalizedType] || "snow.svg";
+
+    return L.icon({
+        iconUrl: "markers/" + iconFile,
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -32]
+    });
+}
+
+
+// =====================================
+// 6. POPUP-INHALTE
+// =====================================
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function safeUrl(value) {
+    try {
+        const url = new URL(String(value || "").trim());
+
+        if (url.protocol === "https:" ||
+            url.protocol === "http:") {
+            return url.href;
+        }
+    } catch (error) {}
+
+    return "";
+}
+
+function createPopup(camp) {
+
+    const name = escapeHtml(camp.name);
+    const datum = escapeHtml(camp.datum);
+    const info = escapeHtml(camp.info);
+    const link = safeUrl(camp.link);
+
+    return `
+        <div class="popup-camp">
+
+            <span class="popup-title">
+                ${name}
+            </span>
+
+            <span class="popup-date">
+                ${datum}
+            </span>
+
+            ${info ? `
+                <span class="popup-info">
+                    ${info}
+                </span>
+            ` : ""}
+
+            ${link ? `
+                <a class="popup-link"
+                   href="${escapeHtml(link)}"
+                   target="_blank"
+                   rel="noopener noreferrer">
+                   Mehr Infos zum Camp
+                </a>
+            ` : ""}
+
+        </div>
+    `;
+}
+
+
+// =====================================
+// 7. KOORDINATEN EINLESEN
+// =====================================
+
+function parseCoordinate(value) {
+
+    const normalized = String(value ?? "")
+        .trim()
+        .replace(",", ".");
+
+    if (!normalized) return NaN;
+
+    return Number(normalized);
+}
+
+
+// =====================================
+// 8. CAMPS AUS GOOGLE SHEETS LADEN
+// =====================================
+
+fetch(googleSheetUrl, {
+    cache: "no-store"
+})
+
+.then(response => {
+
+    if (!response.ok) {
+        throw new Error(
+            "Google Sheet konnte nicht geladen werden: " +
+            response.status
+        );
+    }
+
     return response.text();
 })
+
 .then(csvText => {
 
-    Papa.parse(csvText, {
+    const results = Papa.parse(csvText, {
         header: true,
         skipEmptyLines: true,
+        transformHeader: header =>
+            header.replace(/^\uFEFF/, "").trim()
+    });
 
-        complete: function(results) {
+    console.log("CSV-Spalten:", results.meta.fields);
+    console.log("Geladene Daten:", results.data);
 
-            console.log("Geladene Camps:", results.data);
+    if (results.errors.length) {
+        console.warn("CSV-Hinweise:", results.errors);
+    }
 
-            results.data.forEach(function(row) {
+    // Unterstützt sowohl die neue CSV
+    // als auch die frühere Google-Sheets-Struktur.
 
-                let lat = parseFloat(row.Breitengrad);
-                let lon = parseFloat(row.Laengengrad);
+    const fields = results.meta.fields || [];
 
-                if (!isNaN(lat) && !isNaN(lon)) {
+    function findColumn(possibleNames) {
+        return fields.find(field =>
+            possibleNames.some(name =>
+                field.toLowerCase() === name.toLowerCase()
+            )
+        );
+    }
 
-                    let name = row.Name || "";
-                    let datum = row.Datum || "";
+    const columns = {
+        name: findColumn(["name"]),
+        lat: findColumn(["lat", "Breitengrad"]),
+        lon: findColumn(["lon", "Laengengrad"]),
+        typ: findColumn(["typ"]),
+        datum: findColumn(["datum"]),
+        info: findColumn(["Info für dich"]),
+        link: findColumn(["link"])
+    };
 
-                    // Camp-Kategorie automatisch erkennen
-                    let iconFile = "snow.svg";
+    const requiredColumns = ["name", "lat", "lon"];
 
-                    if (name.toLowerCase().includes("woman power") ||
-                        name.toLowerCase().includes("women power")) {
-                        iconFile = "womenpower.svg";
-                    }
+    const missingColumns = requiredColumns.filter(
+        column => !columns[column]
+    );
 
-                    if (name.toLowerCase().includes("family")) {
-                        iconFile = "family.svg";
-                    }
+    if (missingColumns.length) {
+        throw new Error(
+            "Falsche CSV-Spalten. Es fehlen: " +
+            missingColumns.join(", ") +
+            ". Vorhanden: " +
+            fields.join(", ")
+        );
+    }
 
-                    let customIcon = L.icon({
-                        iconUrl: "markers/" + iconFile,
-                        iconSize: [32, 32],
-                        iconAnchor: [16, 32],
-                        popupAnchor: [0, -32]
-                    });
 
-                    let popupInhalt = `
-                        <span class="popup-title">${name}</span>
-                        <span class="popup-date">${datum}</span>
-                    `;
+    // =====================================
+    // 9. CAMPS NACH STANDORT GRUPPIEREN
+    // =====================================
 
-                    L.marker([lat, lon], {
-                        icon: customIcon
-                    })
-                    .addTo(map)
-                    .bindPopup(popupInhalt);
+    const locations = new Map();
 
-                }
+    let validCamps = 0;
+    let invalidCamps = 0;
+
+    results.data.forEach(row => {
+
+        const lat = parseCoordinate(row[columns.lat]);
+        const lon = parseCoordinate(row[columns.lon]);
+
+        if (
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lon) ||
+            lat < -90 ||
+            lat > 90 ||
+            lon < -180 ||
+            lon > 180
+        ) {
+            invalidCamps++;
+
+            console.warn(
+                "Camp ohne gültige Koordinaten:",
+                row
+            );
+
+            return;
+        }
+
+        const name = row[columns.name] || "";
+
+        if (!String(name).trim()) {
+            invalidCamps++;
+            return;
+        }
+
+        // Kategorie aus Typ-Spalte oder Name erkennen
+
+        let typ = columns.typ
+            ? row[columns.typ] || ""
+            : "";
+
+        if (!String(typ).trim()) {
+
+            const lowerName = name.toLowerCase();
+
+            if (
+                lowerName.includes("woman power") ||
+                lowerName.includes("women power")
+            ) {
+                typ = "Women Power";
+
+            } else if (lowerName.includes("family")) {
+                typ = "Family";
+
+            } else {
+                typ = "Snow";
+            }
+        }
+
+        const camp = {
+            name: name,
+            datum: columns.datum
+                ? row[columns.datum] || ""
+                : "",
+            typ: typ,
+            info: columns.info
+                ? row[columns.info] || ""
+                : "",
+            link: columns.link
+                ? row[columns.link] || ""
+                : ""
+        };
+
+        const key = lat + "," + lon;
+
+        if (!locations.has(key)) {
+            locations.set(key, {
+                lat: lat,
+                lon: lon,
+                camps: []
             });
         }
+
+        locations.get(key).camps.push(camp);
+
+        validCamps++;
     });
+
+
+    // =====================================
+    // 10. MARKER ERSTELLEN
+    // =====================================
+
+    const markers = [];
+
+    locations.forEach(location => {
+
+        const camps = location.camps;
+
+        // Alle Camps am gleichen Standort
+        // erscheinen in einem gemeinsamen Popup.
+
+        const popupContent = camps
+            .map(createPopup)
+            .join("");
+
+        // Bei mehreren Kategorien wird
+        // Family oder Women Power bevorzugt.
+
+        let markerType = camps[0].typ;
+
+        const types = camps.map(
+            camp => normalizeType(camp.typ)
+        );
+
+        if (
+            types.includes("women power") ||
+            types.includes("woman power") ||
+            types.includes("womenpower")
+        ) {
+            markerType = "Women Power";
+        }
+
+        if (
+            types.includes("family") ||
+            types.includes("family camp")
+        ) {
+            markerType = "Family";
+        }
+
+        const marker = L.marker(
+            [location.lat, location.lon],
+            {
+                icon: getIcon(markerType)
+            }
+        );
+
+        marker.addTo(map);
+
+        marker.bindPopup(
+            popupContent,
+            {
+                maxWidth: 320,
+                maxHeight: 350
+            }
+        );
+
+        markers.push(marker);
+    });
+
+
+    // =====================================
+    // 11. KARTE AUF CAMPS AUSRICHTEN
+    // =====================================
+
+    if (markers.length > 0) {
+
+        const group = L.featureGroup(markers);
+
+        map.fitBounds(
+            group.getBounds(),
+            {
+                padding: [30, 30],
+                maxZoom: 9
+            }
+        );
+
+        document.getElementById("status").textContent =
+            validCamps +
+            " Camps geladen (" +
+            markers.length +
+            " Standorte)";
+
+    } else {
+
+        document.getElementById("status").textContent =
+            "Keine Camps gefunden. CSV prüfen.";
+
+    }
+
+    console.log("Gültige Camps:", validCamps);
+    console.log("Ungültige Camps:", invalidCamps);
+    console.log("Standorte:", markers.length);
+
 })
+
 .catch(error => {
-    console.error("Fehler beim Laden der Camps:", error);
+
+    console.error(
+        "Fehler beim Laden der Camps:",
+        error
+    );
+
+    document.getElementById("status").textContent =
+        "Fehler beim Laden der Camps: " +
+        error.message;
+
 });
-    </script>
+
+</script>
 </body>
 </html>
